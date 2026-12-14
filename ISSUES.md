@@ -32,14 +32,9 @@ Registrado localmente até o projeto ter repositório próprio com issues.
 Itens levantados em 14/12/2026 ao atualizar para o `1fff285` uma instalação que rodava o v3.2 copiado à mão: 3 repos,
 7 slots, Windows 10, PowerShell 7. A adoção deu certo (83/83 em sandbox; o painel real ficou idêntico, exceto o
 horário). Prioridade: **A** = risco de erro silencioso, **B** = custo ou retrabalho, **C** = conforto. Ordem sugerida:
-I8 + I9 → I20 → I16 + I17 + I12. I15, I18 e I22 foram resolvidas na 0.2.0 (ver CHANGELOG).
+I20 → I16 + I12. Resolvidas na 0.2.0 (ver CHANGELOG): I8, I9, I15, I17, I18, I22, I25 e I26.
 
 **Testes**
-- **I8 (A) — teste com falha sai com código 0:** os `tests/Test-*.ps1` terminam com exit 0 mesmo com `FALHOU` ou
-  `ABORT`; quem roda em lote ou por agente só sabe lendo a tabela. Proposta: `exit 1` quando houver `Ok -ne 'OK'`.
-- **I9 (A) — sem linha de resumo:** contar exige regex sobre a tabela, e um grep por `FALHA|ERRO` dá falso positivo
-  em descrições de casos OK ("lista por vírgula: erro, registro intacto"). Proposta: última linha fixa e parseável,
-  `RESUMO Test-Pool: 41 OK, 0 FALHOU`.
 - **I10 (B) — duração:** Pool 933 s, User 514 s, Detach 225 s, Config 59 s (~29 min); uma rodada perdida por
   reinício do IDE no meio. Proposta: modo rápido (`-Quick` ou subconjunto), rodar as baterias em paralelo, ou ao menos
   documentar o tempo esperado no README.
@@ -53,19 +48,12 @@ I8 + I9 → I20 → I16 + I17 + I12. I15, I18 e I22 foram resolvidas na 0.2.0 (v
 - **I14 (C) — helpers de credencial no `Test-User`:** a bateria configura `credential.helper` sintéticos; um hook de
   agente que bloqueie comandos com "credential" pode negá-la. Proposta: dizer no README que os helpers são falsos e
   só existem no sandbox, e permitir pular a bateria (`-SkipUser`).
-- **I26 (B) — falso `FALHOU` com console fora de UTF-8:** disparadas de um shell cujo console não está em UTF-8 (ex.:
-  Git Bash), as baterias decodificam errado as mensagens acentuadas do pwsh filho e falham em P1, P15, P19 e P23b,
-  com o motor correto. Proposta: as baterias fixarem `[Console]::OutputEncoding` em UTF-8 no início e lerem a saída
-  do filho como UTF-8.
 
 **Instalação e atualização**
 - **I16 (B) — sem instalador:** a troca foi manual (backup, copiar os scripts, conferir hashes, não copiar
   `profiles/exemplo.ps1`, criar o config, segurar o lock). Proposta: `Install-WtEngine.ps1 -From <tools/wt> -To
   <pasta>` que respeita o lock, faz backup datado, copia só os arquivos do motor, nunca sobrescreve `profiles/` nem
   `wt.config.json`, confere SHA-256 e grava a origem/versão.
-- **I17 (B) — sem release nem tag:** a adoção teve de fixar por commit, e o "Não lançado" do CHANGELOG não diz o que
-  muda para quem vem do v3.2. Proposta: tag/release (ex.: `0.2.0`) e uma seção "Atualizando de v3.2" com passos e
-  quebras (config fora do `WtCommon.ps1`, Apêndice A removido, coluna nova no painel).
 - **I19 (B) — validar o `wt.config.json` exige rodar o motor:** hoje só com dot-source do `WtCommon.ps1` e
   `WT_CONFIG` apontando para o candidato. Proposta: `Test-WtConfig.ps1 [-Path]` (ou `Update-WtStatus -ShowConfig`),
   que imprime a configuração efetiva sem fetch e sem gravar nada.
@@ -83,8 +71,6 @@ I8 + I9 → I20 → I16 + I17 + I12. I15, I18 e I22 foram resolvidas na 0.2.0 (v
 - **I24 (C) — seção 2.6 usa os nomes internos:** fala em `$WtSlotPolicy`/`$WtSlotPolicyStrict`, enquanto a seção 5
   manda configurar `slotPolicy`/`slotPolicyStrict` no JSON. Proposta: usar as chaves do JSON e citar a variável só
   entre parênteses.
-- **I25 (C) — pasta do tarball:** o tarball do `gh api` extrai para `<dono>-<repo>-<sha7>/`, nome que os roteiros
-  precisam descobrir. Proposta: documentar no README, ou fazer o instalador (I16) aceitar o tarball direto.
 
 **O que funcionou bem na adoção (manter):** perfis antigos sem nenhuma mudança; padrões do motor iguais aos da
 instalação, só a política de faixas e o `userLabel` foram para o JSON; chave desconhecida no JSON é erro; toda

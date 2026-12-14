@@ -4,7 +4,7 @@
 
 ## [0.2.0] — 2026-12-14
 
-Primeira release publicada. Inclui tudo da 0.1.0, que não chegou a ser publicada (seção abaixo).
+Primeira release publicada. Inclui tudo da 0.1.0, que não chegou a ser publicada (seção [0.1.0] do `CHANGELOG.md`).
 
 ### Atualizando de v3.2 (scripts copiados à mão ou gerados do antigo Apêndice A)
 
@@ -24,13 +24,20 @@ Quebras em relação ao v3.2:
 - Um slot detached com ref registrada (`-Ref`) conta como ocupado.
 - Os perfis `<repo>.ps1` do v3.2 continuam valendo sem mudança.
 
-### Mudanças desde o último commit sem versão
+### Mudanças
 
 - **Mudado — coluna Usuário desligada por padrão:** o padrão de `userLabel` passa a ser `""`. A coluna consulta
   o helper com `git credential fill`, que devolve também o segredo, e com o padrão antigo essa consulta rodava já
   no primeiro `Update-WtStatus` de uma instalação sem `wt.config.json`. Para ligar: `"userLabel": "Usuário"`.
 - **Novo — versão do motor:** `$script:WtEngineVersion` no `WtCommon.ps1`, mostrada no cabeçalho do painel
   ("pelo motor 0.2.0") e no fim do `Update-WtStatus` (`(motor 0.2.0)`).
+- **Novo — release empacotada:** `build/New-WtPackage.ps1` monta `WorktreeSlots-<versão>.zip` (pasta raiz de nome
+  fixo `WorktreeSlots-<versão>/`), `SHA256SUMS.txt` e as notas tiradas desta seção. O CI (`.github/workflows/ci.yml`)
+  roda as cinco baterias em `windows-latest` a cada PR e push em `main`, e publica a release no push de uma tag
+  `v<versão>` igual à `WtEngineVersion`.
+- **Testes — resultado legível por máquina:** cada bateria termina com `RESUMO Test-<nome>: N OK, M FALHOU` e sai
+  com código 1 quando algo falha ou nada foi verificado; a saída dos pwsh filhos é lida como UTF-8, qualquer que
+  seja o console de quem dispara (antes, um Git Bash dava falso `FALHOU`).
 - **Docs:** o passo 0 do modelo de skill `wt-attach` manda parar e avisar quando os scripts faltam, em vez de
   copiá-los ou gerá-los.
 - Testes: `tests/Test-Config.ps1` ganha C10 (versão no painel e no console); C7 passa a conferir a coluna
