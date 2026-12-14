@@ -2,6 +2,39 @@
 
 ## [Não lançado]
 
+## [0.2.0] — 2026-12-14
+
+Primeira release publicada. Inclui tudo da 0.1.0, que não chegou a ser publicada (seção abaixo).
+
+### Atualizando de v3.2 (scripts copiados à mão ou gerados do antigo Apêndice A)
+
+1. Espere não haver operação em curso no pool. O lock é o handle aberto, não a existência de `<pool>/.lock`.
+2. **Crie o `wt.config.json` antes de trocar os scripts**, levando para ele o que estava editado no bloco
+   CONFIGURAÇÃO GLOBAL do `WtCommon.ps1` (pool, perfis, faixas, rótulos). Chave desconhecida é erro.
+3. Faça backup da pasta de scripts e copie por cima só os `*.ps1` de `tools/wt/`. Mantenha os seus
+   `profiles/`; não copie `profiles/exemplo.ps1`.
+4. Rode `Update-WtStatus.ps1 -NoFetch`: o console termina com `(motor 0.2.0)` e o painel diz
+   "pelo motor 0.2.0".
+
+Quebras em relação ao v3.2:
+- A configuração sai do `WtCommon.ps1` e vai para o `wt.config.json` (ou `WT_CONFIG`).
+- A referência não traz mais o código (Apêndice A). **Cópias antigas da referência, e skills que mandam gerar os
+  scripts a partir dela, estão obsoletas:** atualize o passo 0 das skills (seção 8 da referência), que agora manda
+  parar e avisar.
+- Um slot detached com ref registrada (`-Ref`) conta como ocupado.
+- Os perfis `<repo>.ps1` do v3.2 continuam valendo sem mudança.
+
+### Mudanças desde o último commit sem versão
+
+- **Mudado — coluna Usuário desligada por padrão:** o padrão de `userLabel` passa a ser `""`. A coluna consulta
+  o helper com `git credential fill`, que devolve também o segredo, e com o padrão antigo essa consulta rodava já
+  no primeiro `Update-WtStatus` de uma instalação sem `wt.config.json`. Para ligar: `"userLabel": "Usuário"`.
+- **Novo — versão do motor:** `$script:WtEngineVersion` no `WtCommon.ps1`, mostrada no cabeçalho do painel
+  ("pelo motor 0.2.0") e no fim do `Update-WtStatus` (`(motor 0.2.0)`).
+- **Docs:** o passo 0 do modelo de skill `wt-attach` manda parar e avisar quando os scripts faltam, em vez de
+  copiá-los ou gerá-los.
+- Testes: `tests/Test-Config.ps1` ganha C10 (versão no painel e no console); C7 passa a conferir a coluna
+  desligada no padrão; `tests/Test-User.ps1` liga a coluna no próprio config.
 - **Novo — modo ref no attach:** `Attach-WtSlot.ps1 -Ref <ref> -Kind <faixa> -Ticket <id> -Purpose "..."`
   ocupa um slot com checkout *detached* de uma ref (remota, sha ou commit de merge de uma PR), para
   validar algo sobre ela sem worktree avulsa nem checkout principal. A branch local da ref nunca é tocada.
@@ -14,8 +47,8 @@
 
 - **Novo — coluna Usuário no painel:** mostra a conta da credencial que o `git push` de cada slot vai
   usar (o `username` do helper; o usuário de uma URL ssh; `_(local)_` para remoto local). Fica logo
-  depois de Repo nas duas tabelas. O cabeçalho vem de `userLabel` em `wt.config.json` (padrão `Usuário`;
-  `""` esconde a coluna). Só o username é exibido: nunca e-mail, `user.name` nem a senha do helper.
+  depois de Repo nas duas tabelas. O cabeçalho vem de `userLabel` em `wt.config.json` (desligada por
+  padrão: veja "coluna Usuário desligada por padrão", acima). Só o username é exibido: nunca e-mail, `user.name` nem a senha do helper.
   Uma consulta ao helper por (repo, URL) por painel.
 - **Corrigido — painel desatualizado no `Convert` sem efeito:** `Convert-WtSlot` com o slot já livre
   no repo pedido, ou já vazio com `-Empty`, saía sem regerar o painel. Um painel escrito por outra versão
@@ -27,8 +60,7 @@
   operação e no console); `tests/Test-Config.ps1` ganha C7–C9
   (padrão, `userLabel` custom e vazio).
 
-## [0.1.0] — não publicada
-Pronta para publicação (sem pendências em `ISSUES.md`).
+## [0.1.0] — não publicada (incluída na 0.2.0)
 Primeira versão como projeto: os scripts deixam de "nascer" do Apêndice A da referência e passam a
 viver em `tools/wt/`.
 

@@ -19,7 +19,7 @@ Registrado localmente até o projeto ter repositório próprio com issues.
   local e ao painel vai só o username. Ainda assim, o segredo passa pela memória do motor a cada
   `Update-WtStatus`, attach, detach, convert ou move. Onde agentes de IA rodam o motor sob a regra "o agente
   não toca credencial", o painel dispara uma leitura indireta de segredo. **Contorno atual:**
-  `"userLabel": ""`. **A avaliar:** (1) obter o username sem pedir o segredo:
+  `"userLabel": ""` (desde a 0.2.0, o padrão: a consulta só roda com a coluna ligada). **A avaliar:** (1) obter o username sem pedir o segredo:
   `credential.<url>.username` do git config, usuário embutido na URL do remote, listagem de contas
   do GCM sem token (verificar suporte), cache do motor só com o username; (2) se o fill continuar
   necessário, isolar o segredo do processo do motor (processo auxiliar que devolve só o username,
@@ -32,7 +32,7 @@ Registrado localmente até o projeto ter repositório próprio com issues.
 Itens levantados em 14/12/2026 ao atualizar para o `1fff285` uma instalação que rodava o v3.2 copiado à mão: 3 repos,
 7 slots, Windows 10, PowerShell 7. A adoção deu certo (83/83 em sandbox; o painel real ficou idêntico, exceto o
 horário). Prioridade: **A** = risco de erro silencioso, **B** = custo ou retrabalho, **C** = conforto. Ordem sugerida:
-I8 + I9 → I15 + I22 → I18 + I20 → I16 + I17 + I12.
+I8 + I9 → I20 → I16 + I17 + I12. I15, I18 e I22 foram resolvidas na 0.2.0 (ver CHANGELOG).
 
 **Testes**
 - **I8 (A) — teste com falha sai com código 0:** os `tests/Test-*.ps1` terminam com exit 0 mesmo com `FALHOU` ou
@@ -59,10 +59,6 @@ I8 + I9 → I15 + I22 → I18 + I20 → I16 + I17 + I12.
   do filho como UTF-8.
 
 **Instalação e atualização**
-- **I15 (A) — ordem obrigatória não documentada:** se os scripts novos rodarem antes de existir o `wt.config.json`,
-  o `userLabel` padrão faz o `Update-WtStatus` chamar `git credential fill` já na primeira execução (ver I7).
-  Proposta: coluna desligada até alguém configurar `userLabel`, ou no mínimo um aviso destacado no README e no
-  CHANGELOG ("crie o `wt.config.json` antes de trocar os scripts").
 - **I16 (B) — sem instalador:** a troca foi manual (backup, copiar os scripts, conferir hashes, não copiar
   `profiles/exemplo.ps1`, criar o config, segurar o lock). Proposta: `Install-WtEngine.ps1 -From <tools/wt> -To
   <pasta>` que respeita o lock, faz backup datado, copia só os arquivos do motor, nunca sobrescreve `profiles/` nem
@@ -70,9 +66,6 @@ I8 + I9 → I15 + I22 → I18 + I20 → I16 + I17 + I12.
 - **I17 (B) — sem release nem tag:** a adoção teve de fixar por commit, e o "Não lançado" do CHANGELOG não diz o que
   muda para quem vem do v3.2. Proposta: tag/release (ex.: `0.2.0`) e uma seção "Atualizando de v3.2" com passos e
   quebras (config fora do `WtCommon.ps1`, Apêndice A removido, coluna nova no painel).
-- **I18 (B) — sem versão legível por máquina:** só comentários "v3.2" ou comparação de hash dizem o que está
-  instalado. Proposta: `$script:WtEngineVersion` (versão + commit) no `WtCommon.ps1`, mostrada no cabeçalho do painel
-  e no console.
 - **I19 (B) — validar o `wt.config.json` exige rodar o motor:** hoje só com dot-source do `WtCommon.ps1` e
   `WT_CONFIG` apontando para o candidato. Proposta: `Test-WtConfig.ps1 [-Path]` (ou `Update-WtStatus -ShowConfig`),
   que imprime a configuração efetiva sem fetch e sem gravar nada.
@@ -84,10 +77,6 @@ I8 + I9 → I15 + I22 → I18 + I20 → I16 + I17 + I12.
   oferecer uma checagem (`Test-WtLock` ou `Update-WtStatus -CheckLock`) que responde livre/ocupado na hora.
 
 **Documentação usada por agentes**
-- **I22 (A) — cópias antigas da referência regeram o motor antigo:** referências da época do Apêndice A traziam
-  skills com "gerar os scripts a partir do Apêndice A" se faltassem; depois da troca do motor, isso reinstalaria o
-  código antigo em silêncio. Proposta: o passo 0 dos modelos de skill (REFERENCIA, seção 8) manda parar e avisar, e
-  o CHANGELOG avisa que cópias com Apêndice A estão obsoletas.
 - **I23 (B) — parte neutra e parte do agente no mesmo arquivo:** instalações com outro agente mantêm uma cópia
   adaptada da referência (3.6 e 8) e precisam portar à mão as seções 1–7 a cada versão. Proposta: separar modelo,
   algoritmos, config e armadilhas da parte específica do agente.

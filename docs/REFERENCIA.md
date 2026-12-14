@@ -195,7 +195,7 @@ seja renomeado — o painel o sobrescreveria.
 |---|---|---|---|---|---|---|---|---|---|---|
 
 - **Repo** = nome do perfil, vindo do git; ⚠️ se o repo não tem perfil ou se diverge do registro.
-- **Usuário** = conta da credencial do push (seção 3.3.1); some com `"userLabel": ""`.
+- **Usuário** = conta da credencial do push (seção 3.3.1); só aparece com `userLabel` configurado (padrão: desligada).
 - **Sincronia** = `↑ahead ↓behind` do upstream + commits fora de `<REMOTE>/<BASE>` do perfil.
 - **Alterações locais** = modificados · não rastreados · ignorados.
 - **Outras worktrees** (segunda tabela): worktrees fora dos slots de todos os repos com perfil,
@@ -222,10 +222,12 @@ credencial: nunca e-mail, `user.name` nem token.
   branco. A segunda tabela mostra a conta de cada worktree listada.
 - **Cache:** por chamada do painel, a config e a URL são lidas uma vez por repo, e o helper é consultado
   uma vez por (repo, URL). Slots do mesmo repo não repetem a consulta.
-- **Como esconder ou trocar o cabeçalho:** `"userLabel": ""` em `wt.config.json` tira a coluna das duas
-  tabelas; `"userLabel": "User"` troca o texto do cabeçalho.
+- **Como ligar, trocar o cabeçalho ou esconder:** a coluna vem **desligada** (desde a 0.2.0), porque o
+  `git credential fill` lê do helper também o segredo, e só o motor o descarta. `"userLabel": "Usuário"` em
+  `wt.config.json` liga a coluna nas duas tabelas, com esse texto no cabeçalho; `"userLabel": ""` (ou a chave
+  ausente) a mantém desligada. Deixe desligada onde agentes rodam o motor sob a regra de não tocar credencial.
 
-Trecho do painel gerado no sandbox de teste (`tests/Test-User.ps1`, configuração padrão; colunas de
+Trecho do painel gerado no sandbox de teste (`tests/Test-User.ps1`, com `"userLabel": "Usuário"`; colunas de
 Slot a Branch, com caminhos e colunas finais omitidos):
 
 | Slot | Repo | Usuário | Estado | Branch |
@@ -407,7 +409,7 @@ CONFIGURAÇÃO GLOBAL do `WtCommon.ps1`.
 | `lockTimeoutSec` | `60` | Espera máxima pelo lock. |
 | `scriptsLabel` | pasta dos scripts | Só para os textos do painel. |
 | `ticketLabel` | `Ticket` | Cabeçalho da coluna do id extraído por `TicketFromBranch`. |
-| `userLabel` | `Usuário` | Cabeçalho da coluna da conta da credencial (seção 3.3.1); `""` esconde a coluna nas duas tabelas. |
+| `userLabel` | `""` | Cabeçalho da coluna da conta da credencial (seção 3.3.1); `""` (padrão) a deixa desligada, `"Usuário"` a liga nas duas tabelas. |
 | `slotPolicy` | sem faixas | Faixas por tipo de branch (2.6): lista de `{ "label", "pattern", "slots" }`. |
 | `slotPolicyStrict` | `true` | Branch sem regra: `true` recusa, `false` libera qualquer slot. |
 | `engineDir` | — | Ignorado pelo motor; serve a atalhos que moram fora da pasta dele e precisam achá-lo. |
@@ -558,8 +560,9 @@ name: wt-attach
 description: Ocupa um slot do pool de Worktree Slots (g1~g7, compartilhado entre repositórios) com a branch de uma tarefa, sem trocar a branch do checkout principal. Use quando o usuário pedir para abrir/pegar um slot, começar uma tarefa num slot, adotar uma worktree existente, ou /wt-attach <repo> <branch|ticket>.
 ---
 
-0. Se `<scripts>/Attach-WtSlot.ps1` não existir, os scripts não foram implantados: copiá-los de
-   `tools/wt/` do projeto Worktree Slots (não inventar outra implementação).
+0. Se `<scripts>/Attach-WtSlot.ps1` não existir, os scripts não foram implantados: PARAR e avisar o
+   usuário. Não gerar scripts a partir de outra fonte (cópias antigas desta referência com "Apêndice A"
+   regeneram um motor obsoleto). A instalação é a do README, a partir de uma release do projeto.
 1. Repo: o perfil em `<scripts>/profiles/` (nome do arquivo). Na dúvida, perguntar.
 2. Branch pela convenção DO REPO (BranchPattern do perfil). Branch existente → nome exato.
    Ambíguo → propor e confirmar. Ticket fora do nome da branch → -Ticket. Família/diário → UM -Meta 'k1=v1;k2=v2'
