@@ -51,7 +51,7 @@ scripts. Caminhos relativos valem a partir da pasta do JSON. Chave desconhecida 
 | `slotPrefix` / `slotCount` | `g` / `7` | Nomes dos slots |
 | `slotPolicy` / `slotPolicyStrict` | sem faixas / `true` | Faixas de slot por tipo de branch (seção 2.6 da referência) |
 | `ticketLabel` | `Ticket` | Cabeçalho da coluna do id extraído por `TicketFromBranch` |
-| `userLabel` | `Usuário` | Cabeçalho da coluna com a conta da credencial do push (`""` esconde a coluna) |
+| `userLabel` | `""` (desligada) | Cabeçalho da coluna com a conta da credencial do push; ligue com `"Usuário"` (a coluna consulta o helper de credencial: veja a seção 3.3.1 da referência) |
 | `scriptsLabel` | pasta dos scripts | Caminho mostrado nos textos do painel |
 | `hideWorktrees` / `lockTimeoutSec` | worktrees de agente / `60` | Ver bloco CONFIGURAÇÃO GLOBAL |
 | `engineDir` | — | Ignorado pelo motor: serve a atalhos que moram fora da pasta dele e precisam achá-lo |
@@ -94,11 +94,11 @@ Cada teste cria um pool e repositórios com remoto bare (e submódulo, no primei
 
 **Testado rodando** (PowerShell 7, Git for Windows, Windows 11), todas as verificações passando.
 
-`tests/Test-Config.ps1`, 9 verificações: `WT_CONFIG` define pool, perfis e faixa (C1); nome da
+`tests/Test-Config.ps1`, 10 verificações: `WT_CONFIG` define pool, perfis e faixa (C1); nome da
 coluna e id extraído no painel (C2); branch fora da faixa recusada (C3); branch sem regra recusada
 no modo estrito (C4); chave desconhecida no JSON recusada (C5); `wt.config.json` ao lado dos
-scripts, sem `WT_CONFIG` (C6); coluna Usuário com o padrão (C7), com `userLabel` custom (C8) e
-vazio, que esconde a coluna (C9).
+scripts, sem `WT_CONFIG` (C6); coluna Usuário desligada no padrão (C7), com `userLabel` custom (C8) e
+vazio, que esconde a coluna (C9); versão do motor no painel e no console (C10).
 
 `tests/Test-User.ps1`, 25 verificações (U0–U24): coluna Usuário com helper https de teste (U2),
 slot livre (U3), remoto local (U4), `pushRemote` vencendo o `origin` (U5), ssh (U6), helper sem
