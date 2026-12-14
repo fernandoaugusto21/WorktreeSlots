@@ -53,7 +53,7 @@ G $nohelp config --add credential.helper ("!f() { echo x >> '$(Url $callsNo)'; e
 # sshrepo: usuário na URL ssh.
 G $sshr remote set-url origin 'ssh://carol@example.invalid/sshrepo.git'
 
-$base = [ordered]@{ poolDir = '../outer/wt'; profilesDir = '../outer/tools/wt/profiles'; slotCount = 8 }
+$base = [ordered]@{ poolDir = '../outer/wt'; profilesDir = '../outer/tools/wt/profiles'; slotCount = 8; userLabel = 'Usuário' }
 function Write-Cfg([string]$Name, [hashtable]$Extra) {
     $c = [ordered]@{}; foreach ($k in $base.Keys) { $c[$k] = $base[$k] }; foreach ($k in $Extra.Keys) { $c[$k] = $Extra[$k] }
     $c | ConvertTo-Json | Set-Content (Join-Path $cfgDir $Name) -Encoding utf8NoBOM
@@ -102,7 +102,7 @@ Remove-Item $callsWeb, $callsNo -ErrorAction SilentlyContinue
 $u2 = Run 'Update-WtStatus.ps1' @('-NoFetch')
 $p2 = Panel
 
-Check 'U1' 'padrão: cabeçalho "Usuário" logo depois de Repo nas duas tabelas' ($u2.Exit -eq 0 -and $p2 -match '\| Slot \| Repo \| Usuário \| Estado \|' -and $p2 -match '\| Repo \| Usuário \| Caminho \| Branch \| Alterações locais \|') $p2
+Check 'U1' 'userLabel "Usuário": cabeçalho "Usuário" logo depois de Repo nas duas tabelas' ($u2.Exit -eq 0 -and $p2 -match '\| Slot \| Repo \| Usuário \| Estado \|' -and $p2 -match '\| Repo \| Usuário \| Caminho \| Branch \| Alterações locais \|') $p2
 Check 'U2' 'https: slot ocupado mostra a conta do helper' ((SlotRow $p2 'g1') -match '\| web \| `alice` \| 🔵 ocupado') (SlotRow $p2 'g1')
 Check 'U3' 'slot livre do mesmo repo também mostra a conta' ((SlotRow $p2 'g2') -match '\| web \| `alice` \| 🟢 livre') (SlotRow $p2 'g2')
 Check 'U4' 'remoto local mostra _(local)_' ((SlotRow $p2 'g3') -match '\| alpha \| _\(local\)_ \| 🔵 ocupado') (SlotRow $p2 'g3')
@@ -129,7 +129,7 @@ $ue = Run 'Update-WtStatus.ps1' @('-NoFetch'); $pe = Panel
 Check 'U16' 'userLabel "": coluna escondida nas duas tabelas' ($ue.Exit -eq 0 -and $pe -match '\| Slot \| Repo \| Estado \|' -and $pe -notmatch 'Usuário' -and $pe -notmatch '\| User \|' -and $pe -notmatch 'alice' -and (SlotRow $pe 'g1') -match '\| web \| 🔵 ocupado' -and $pe -match '(?m)^\| Repo \| Caminho \| Branch \| Alterações locais \|') $pe
 
 $env:WT_CONFIG = Join-Path $cfgDir 'base.json'
-Check 'U17' 'colunas consistentes: cada tabela tem o número de | do próprio cabeçalho (padrão, custom e vazio)' ((PipeCounts $p2).Count -eq 2 -and (PipeCounts $pc).Count -eq 2 -and (PipeCounts $pe).Count -eq 2) ("padrão=" + ((PipeCounts $p2) -join ',') + " custom=" + ((PipeCounts $pc) -join ',') + " vazio=" + ((PipeCounts $pe) -join ','))
+Check 'U17' 'colunas consistentes: cada tabela tem o número de | do próprio cabeçalho (Usuário, custom e vazio)' ((PipeCounts $p2).Count -eq 2 -and (PipeCounts $pc).Count -eq 2 -and (PipeCounts $pe).Count -eq 2) ("padrão=" + ((PipeCounts $p2) -join ',') + " custom=" + ((PipeCounts $pc) -join ',') + " vazio=" + ((PipeCounts $pe) -join ','))
 
 # Toda operação regera o painel com a coluna, inclusive por cima de um painel escrito por um motor sem ela
 # (mesmo marcador, cabeçalho antigo) e nos retornos do Convert sem conversão a fazer.

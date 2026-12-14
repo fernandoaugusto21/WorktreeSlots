@@ -6,6 +6,9 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 
+# Versão do motor (mostrada no painel e no console). Atualizada a cada release.
+$script:WtEngineVersion = '0.2.0'
+
 # ===================== CONFIGURAÇÃO GLOBAL DO POOL (ajuste aqui) =====================
 # Pasta do pool: slots, painel README.md, registro .slots.json, .lock e _backup/.
 $script:WtDir           = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../wt'))
@@ -22,7 +25,7 @@ $script:WtScriptsRel    = $PSScriptRoot                          # usado só nos
 $script:WtSlotPolicy    = @()
 $script:WtSlotPolicyStrict = $true                               # branch sem regra: $true = recusa; $false = qualquer slot
 $script:WtTicketLabel   = 'Ticket'                               # cabeçalho da coluna do id extraído da branch (TicketFromBranch)
-$script:WtUserLabel     = 'Usuário'                              # cabeçalho da coluna da conta da credencial do push ('' = esconder)
+$script:WtUserLabel     = ''                                     # cabeçalho da coluna da conta da credencial do push ('' = esconder; ex.: 'Usuário')
 # ====================================================================================
 
 # Configuração por instalação: wt.config.json sobrepõe os valores acima, sem editar este arquivo.
@@ -651,7 +654,7 @@ function Write-WtReadme($Profiles, [hashtable]$UserCache = $null) {
     [void]$sb.AppendLine($script:WtPanelMarker)
     [void]$sb.AppendLine('# Worktree Slots — status do pool')
     [void]$sb.AppendLine()
-    [void]$sb.AppendLine("> Gerado em $(Get-Date -Format 'yyyy-MM-dd HH:mm'). **Não edite à mão** — rode ``$(Join-Path $sr 'Update-WtStatus.ps1')``.")
+    [void]$sb.AppendLine("> Gerado em $(Get-Date -Format 'yyyy-MM-dd HH:mm') pelo motor $($script:WtEngineVersion). **Não edite à mão** — rode ``$(Join-Path $sr 'Update-WtStatus.ps1')``.")
     [void]$sb.AppendLine("> Perfis: $(($Profiles.Values | ForEach-Object { "``$($_.Name)`` ($($_.Root))" }) -join ', ').")
     [void]$sb.AppendLine()
     # Coluna Usuário (conta da credencial do push): logo depois de Repo; userLabel '' esconde nas duas tabelas.
