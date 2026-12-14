@@ -63,12 +63,19 @@ submódulo), crie atalhos que definem `WT_CONFIG` e chamam o script do motor.
 
 ```powershell
 pwsh tools\wt\Attach-WtSlot.ps1 -Repo meu-repo -Branch fb-parser -Purpose "Parser novo"   # ocupa um slot
+pwsh tools\wt\Attach-WtSlot.ps1 -Repo meu-repo -Ref origin/homolog -Kind feature -Ticket PR-12 -Purpose "Suíte da PR 12"   # ref remota, detached
 pwsh tools\wt\Detach-WtSlot.ps1 -Slot g3                                                    # devolve o slot
 pwsh tools\wt\Update-WtStatus.ps1                                                           # regera o painel
 ```
 
 Outras operações: `Convert-WtSlot.ps1` (muda o repo de um slot livre), `Move-WtSlot.ps1` (move
 uma worktree de slot). Detalhes e parâmetros em `docs/REFERENCIA.md`, seção 3.
+
+**Modo ref:** validar uma ref remota (por exemplo, rodar a suíte sobre `origin/homolog` numa PR
+`develop -> homolog`) também ocupa um slot, em vez de uma worktree avulsa ou do checkout principal. O
+checkout é *detached* no commit da ref, a branch local nunca é tocada, a faixa vem do tipo da operação
+(`-Kind`, um `label` da política) e o slot conta como ocupado até o `Detach-WtSlot.ps1 -Slot gN`. Ver
+`docs/REFERENCIA.md`, seção 2.7.
 
 ## Testes
 
@@ -77,6 +84,7 @@ pwsh tests\Test-Detach.ps1 -Engine .\tools\wt -Sandbox <pasta-nova-vazia>
 pwsh tests\Test-Config.ps1 -Engine .\tools\wt -Sandbox <outra-pasta-nova-vazia>
 pwsh tests\Test-Pool.ps1   -Engine .\tools\wt -Sandbox <mais-uma-pasta-nova-vazia>
 pwsh tests\Test-User.ps1   -Engine .\tools\wt -Sandbox <outra-pasta-nova-vazia>
+pwsh tests\Test-Ref.ps1    -Engine .\tools\wt -Sandbox <outra-pasta-nova-vazia>
 ```
 
 Cada teste cria um pool e repositórios com remoto bare (e submódulo, no primeiro), tudo dentro de
@@ -131,6 +139,20 @@ terceiro repo:
 
 A bateria foi conferida por mutação: com a proteção do `README.md` manual, o aborto do harvest em
 conflito ou a checagem de faixa do Move removidos do motor, as verificações correspondentes falham.
+
+`tests/Test-Ref.ps1`, 29 verificações (R1–R9), com a branch da ref presa no checkout principal:
+
+| Área | Ids | Cenários |
+|---|---|---|
+| Attach | R1, R3 | ref remota e sha; faixa do `-Kind`; detached no sha; registro `ref`/`refSha`/`kind`; ganchos recebem a ref; branch do principal intocada |
+| Validação | R2 | `-Kind` inexistente ou ausente com política, sem `-Ticket`, sem `-Purpose`, ref que não resolve, `-Branch` com `-Ref`: recusados sem efeito |
+| Estado | R4, R5 | slot de ref ocupado no painel e no console; attach seguinte o pula; `-Slot` e `Convert` recusados; HEAD movido à mão vira aviso |
+| Move | R6 | fora da faixa do tipo recusado; dentro leva o registro |
+| Detach | R7 | `-Branch <ref>` aponta o `-Slot`; sujo sem `-Stash` recusado; harvest, `-Stash` rotulado com a ref, `-DeleteBranch` só avisa; registro limpo; volta a livre |
+| Fecho | R8, R9 | slot que foi de ref recebe branch sem herdar campos; sem política, `-Kind` é opcional |
+
+Conferida por mutação: com o slot de ref contado como livre (só o registro o torna ocupado), 8 das 29
+verificações falham (R4, R5, R7).
 
 ### Validação histórica (antes de virar projeto)
 

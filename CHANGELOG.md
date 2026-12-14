@@ -2,6 +2,16 @@
 
 ## [Não lançado]
 
+- **Novo — modo ref no attach:** `Attach-WtSlot.ps1 -Ref <ref> -Kind <faixa> -Ticket <id> -Purpose "..."`
+  ocupa um slot com checkout *detached* de uma ref (remota, sha ou commit de merge de uma PR), para
+  validar algo sobre ela sem worktree avulsa nem checkout principal. A branch local da ref nunca é tocada.
+  A faixa vem do tipo da operação (`-Kind` = `label` de uma regra da política), não do nome da ref.
+  O registro guarda `ref`, `refSha` e `kind`, e o slot conta como **ocupado**: antes, um slot detached e
+  limpo aparecia livre e podia ser tomado pelo attach seguinte. Painel e console mostram a ref com o sha
+  curto e avisam se o HEAD saiu dela. `Detach -Slot` libera com o fluxo normal (harvest incluído);
+  `Move` respeita a faixa do `kind`; os ganchos recebem `Ref`, `RefSha` e `Kind`.
+- Testes: `tests/Test-Ref.ps1` (R1–R9, 29 verificações).
+
 - **Novo — coluna Usuário no painel:** mostra a conta da credencial que o `git push` de cada slot vai
   usar (o `username` do helper; o usuário de uma URL ssh; `_(local)_` para remoto local). Fica logo
   depois de Repo nas duas tabelas. O cabeçalho vem de `userLabel` em `wt.config.json` (padrão `Usuário`;

@@ -72,7 +72,7 @@ e stash. Um `git fetch` no checkout principal vale para todos os slots daquele r
 |---|---|---|
 | **vazio** | não há worktree na pasta (ou a pasta não existe) | início; `Convert-WtSlot -Empty` |
 | **livre@repo** | worktree do repo, HEAD *detached* em `<REMOTE>/<BASE>` do perfil, limpa | detach; conversão; provisionamento |
-| **ocupado@repo** | worktree com uma branch em check-out | attach |
+| **ocupado@repo** | worktree com uma branch em check-out, ou detached numa ref registrada (modo ref, 2.7) | attach |
 | **sujo** | detached, mas com alterações locais | anomalia — investigar à mão |
 | **bloqueado** | a pasta existe, não é worktree e não está vazia | anomalia — investigar à mão |
 
@@ -129,6 +129,27 @@ decide. Com a política ativa:
 
 `$WtSlotPolicy = @()` (padrão) desativa tudo isso.
 
+### 2.7 Modo ref: checkout detached de uma ref remota
+
+Validar uma ref (rodar a suíte sobre `origin/homolog` numa PR `develop -> homolog`, sobre o commit de
+merge de uma PR ou sobre um sha) também ocupa um slot, em vez de uma worktree avulsa ou do checkout
+principal: `Attach-WtSlot.ps1 -Ref <ref> -Kind <faixa> -Ticket <id> -Purpose "..."`.
+
+- **Checkout:** sempre `git switch --detach <sha>`, com o sha resolvido depois do fetch. A branch local
+  da ref nunca é tocada, então ela pode estar em uso noutra worktree (o checkout principal, por exemplo).
+- **Faixa:** vem do tipo da operação, `-Kind` = `label` de uma regra da política, nunca do nome da ref
+  (`homolog`, `main` não casariam com nenhum `pattern`). Com política, `-Kind` é obrigatório; sem política,
+  é opcional e o pool todo vale.
+- **Identificação:** `-Ticket` e `-Purpose` obrigatórios, porque o nome da ref não traz id.
+- **Estado:** o git só vê um detached; o registro (`ref`, `refSha`, `kind`) faz o slot contar como
+  **ocupado**. O painel mostra `🔵 ocupado (ref, <kind>)` e ``ref `origin/homolog @1a2b3c4` ``; HEAD fora do
+  sha registrado vira ⚠️, sem mudar o estado. Branch em check-out vence o registro.
+- **Liberar:** `Detach-WtSlot.ps1 -Slot gN`, mesmo fluxo do detach de branch (harvest, gancho, `-Stash`,
+  recusa se sujo); o registro perde `ref`/`refSha`/`kind`. Não há branch: `-DeleteBranch` só avisa, e
+  `-Branch <ref>` é recusado apontando o `-Slot`.
+- **Move:** o destino precisa estar na faixa do `kind`. **Convert:** recusa, como qualquer ocupado.
+- **Adoção:** não existe no modo ref; cada attach por ref usa um slot livre ou vazio.
+
 ## 3. Componentes
 
 ### 3.1 Scripts (PowerShell 7, Windows)
@@ -142,6 +163,7 @@ argumento posicional — sobra de argumento é erro, nunca vai parar noutro par�
 |---|---|
 | `WtCommon.ps1` | CONFIGURAÇÃO GLOBAL + núcleo (dot-source): perfis, lock, registro, estado, harvest, conversão, painel. |
 | `Attach-WtSlot.ps1 -Branch <b> [-Repo <r>] [-Slot gN] [-Base <B>] [-Purpose "..."] [-Ticket <id>] [-Meta 'k1=v1;k2=v2'] [-Convert]` | Ocupa slot (ou adota/atualiza o que já está nele). Sem `-Repo`, infere pelo diretório corrente. |
+| `Attach-WtSlot.ps1 -Ref <ref> -Kind <faixa> -Ticket <id> -Purpose "..." [-Repo <r>] [-Slot gN] [-Meta ...] [-Convert]` | Modo ref (2.7): ocupa slot com checkout detached de uma ref. `-Kind` opcional sem política. |
 | `Detach-WtSlot.ps1 -Slot gN \| -Branch <b> [-Stash] [-DeleteBranch] [-NoHarvest] [-CleanIgnored]` | Libera slot → livre@repo (afinidade mantida). |
 | `Convert-WtSlot.ps1 -Slot gN -Repo <r> \| -Empty` | Muda a afinidade de um slot livre (ou provisiona um vazio). Sem conversão a fazer (já livre@repo, já vazio), só regera o painel. |
 | `Move-WtSlot.ps1 -From gN -To gM` | Move a worktree (com alterações locais) para um slot vazio, levando o registro. |
@@ -226,13 +248,16 @@ Slot a Branch, com caminhos e colunas finais omitidos):
 }
 ```
 
-Attach grava `repo`, `branch`, `ticket`, `purpose`, `attachedAt` e os `-Meta`. Detach reduz a
+Attach grava `repo`, `branch`, `ticket`, `purpose`, `attachedAt` e os `-Meta`; no modo ref (2.7),
+`ref`, `refSha` e `kind` no lugar de `branch`, por exemplo
+`"g3": { "repo": "exemplo", "ref": "origin/homolog", "refSha": "1a2b3c4…", "kind": "feature", "ticket": "PR-12", ... }`. Detach reduz a
 entrada a `{repo, freedAt}` (afinidade + desde quando está ocioso, usado para escolher o candidato
 à conversão). `Convert -Empty` remove a entrada.
 
 ### 3.5 Ganchos
 
-Scriptblocks no perfil, recebendo `$Ctx = {Root, Repo, Slot, Path, Branch, Created, Meta}`:
+Scriptblocks no perfil, recebendo `$Ctx = {Root, Repo, Slot, Path, Branch, Created, Meta, Ref, RefSha, Kind}`
+(no modo ref, `Branch` vem vazio e `Ref`/`RefSha`/`Kind` preenchidos; no de branch, o contrário):
 
 | Gancho | Quando roda | Uso típico |
 |---|---|---|
@@ -265,7 +290,8 @@ se top ≠ <slot>                                   → vazio/bloqueado   (o git
 repo = pai de (git -C <slot> rev-parse --path-format=absolute --git-common-dir)
 perfil = o perfil cujo Root = repo  (⚠️ se nenhum, ou se ≠ registro)
 branch = git symbolic-ref -q --short HEAD
-com branch → ocupado · sem branch e limpo → livre · sem branch e sujo → sujo
+com branch → ocupado · sem branch e com ref no registro → ocupado (modo ref; ⚠️ se HEAD ≠ refSha)
+sem branch e limpo → livre · sem branch e sujo → sujo
 ```
 
 ### 4.2 Attach
@@ -287,6 +313,10 @@ branch local → switch · só remota → switch --track · nova → switch --no
 registro (repo, branch, ticket, -Meta, purpose) · PostAttachHook · painel
 UNLOCK
 ```
+
+Modo ref (2.7): valida `-Ticket`/`-Purpose`/`-Kind` antes de tudo; depois do fetch resolve
+`<ref>^{commit}`; não procura holder (nunca adota); faixa = `Slots` da regra do `-Kind`; o checkout é
+`switch --detach <sha>` e o registro leva `ref`, `refSha`, `kind` em vez de `branch`.
 
 `--no-track` na criação é proposital: a branch nova não deve ter a base como upstream (senão
 `git push` sem argumentos empurra para a base). O upstream nasce no primeiro `git push -u`.
@@ -354,7 +384,7 @@ o outro recusa limpo, registro consistente.
 
 ```
 LOCK ; origem com worktree (ocupado|livre|sujo) ; destino vazio
-política e origem ocupada → destino precisa estar na faixa da branch
+política e origem ocupada → destino precisa estar na faixa da branch (slot de ref: na faixa do kind)
 renomear a origem e desfazer → falhou? ERRO "arquivo preso"
 destino existe como pasta vazia → removê-la   (senão o git move PARA DENTRO: <gM>\<gN>)
 git -C <repo> worktree move <gN> <gM>    (alterações locais e links internos vão junto)
