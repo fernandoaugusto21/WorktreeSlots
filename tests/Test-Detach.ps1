@@ -3,6 +3,8 @@
 # e ignorados que viram não rastreados (T6–T7).
 param([Parameter(Mandatory)][string]$Engine, [Parameter(Mandatory)][string]$Sandbox)
 $ErrorActionPreference = 'Stop'
+# Saída dos pwsh filhos lida como UTF-8, qualquer que seja o console de quem dispara (I26).
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 # Submódulos com URL local exigem protocol.file.allow (git >= 2.38); vale só para este processo.
 $env:GIT_CONFIG_COUNT = '1'; $env:GIT_CONFIG_KEY_0 = 'protocol.file.allow'; $env:GIT_CONFIG_VALUE_0 = 'always'
 $env:GIT_AUTHOR_NAME = 'sbx'; $env:GIT_AUTHOR_EMAIL = 'sbx@example.invalid'
@@ -99,3 +101,7 @@ Check 'T7' 'ignorado também na base fica no slot, ignorado' ((Test-Path "$g1\bu
 
 $results | Format-Table Id, Ok, Desc -AutoSize | Out-String -Width 200
 $results | Where-Object Ok -ne 'OK' | ForEach-Object { "---- $($_.Id)`n$($_.Detail)" }
+# Linha final parseável (I9) e exit 1 com falha ou sem verificação (I8).
+$failed = @($results | Where-Object Ok -ne 'OK').Count
+"RESUMO Test-Detach: $($results.Count - $failed) OK, $failed FALHOU"
+if ($failed -or $results.Count -eq 0) { exit 1 }

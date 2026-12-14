@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Test-${{ matrix.bateria }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        bateria: [Config, User, Pool, Detach, Ref]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bateria
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          ./tests/Test-${{ matrix.bateria }}.ps1 -Engine ./tools/wt -Sandbox (Join-Path $env:RUNNER_TEMP 'sbx-${{ matrix.bateria }}')
+
+  pacote:
+    name: Pacote
+    needs: testes
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versão
+        id: versao
+        run: |
+          $v = [regex]::Match((Get-Content tools/wt/WtCommon.ps1 -Raw), "WtEngineVersion = '([^']+)'").Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") {
+            throw "Tag $env:GITHUB_REF_NAME não bate com a versão do motor ($v)."
+          }
+          "versao=$v" >> $env:GITHUB_OUTPUT
+      - name: Montar
+        run: ./build/New-WtPackage.ps1 -Version ${{ steps.versao.outputs.versao }} -OutDir dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WorktreeSlots-${{ steps.versao.outputs.versao }}
+          path: dist/
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.versao.outputs.versao }}'
+          gh release create "v$v" "dist/WorktreeSlots-$v.zip" dist/SHA256SUMS.txt `
+            --title "WorktreeSlots $v" --notes-file dist/NOTAS.md --verify-tag

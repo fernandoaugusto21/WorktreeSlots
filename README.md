@@ -15,8 +15,13 @@ PowerShell 7 no Windows, só com `git`. Sem dependências externas.
 | `tools/wt/profiles/` | Um perfil `<repo>.ps1` por repositório que usa o pool |
 | `docs/REFERENCIA.md` | Modelo, algoritmos, implantação, armadilhas e modelos de skill do Claude Code |
 | `tests/` | Testes de integração em sandbox (repositórios e remotos descartáveis) |
+| `build/` | `New-WtPackage.ps1`, que monta o zip da release (usado pelo CI) |
 
 ## Instalação
+
+Baixe o `WorktreeSlots-<versão>.zip` da [última release](https://github.com/fernandoaugusto21/WorktreeSlots/releases/latest)
+e confira o hash com o `SHA256SUMS.txt` (`Get-FileHash <zip>`). O zip abre numa pasta `WorktreeSlots-<versão>/`.
+Para atualizar uma instalação existente, siga "Atualizando" no `CHANGELOG.md` da versão.
 
 1. Copie `tools/wt/` para a pasta de scripts escolhida, por exemplo `C:\x\tools\wt`.
 2. Configure com um `wt.config.json` ao lado dos scripts (não é preciso editar `WtCommon.ps1`).
@@ -88,9 +93,11 @@ pwsh tests\Test-Ref.ps1    -Engine .\tools\wt -Sandbox <outra-pasta-nova-vazia>
 ```
 
 Cada teste cria um pool e repositórios com remoto bare (e submódulo, no primeiro), tudo dentro de
-`-Sandbox`, e roda os scripts de verdade. Não toca em nada fora dessa pasta.
+`-Sandbox`, e roda os scripts de verdade. Não toca em nada fora dessa pasta. A última linha é
+`RESUMO Test-<nome>: N OK, M FALHOU`, e o código de saída é 1 quando algo falha. O CI roda as cinco
+baterias em `windows-latest` a cada PR para `main`.
 
-## Estado da verificação (v0.1.0)
+## Estado da verificação (0.2.0)
 
 **Testado rodando** (PowerShell 7, Git for Windows, Windows 11), todas as verificações passando.
 
