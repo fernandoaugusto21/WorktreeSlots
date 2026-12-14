@@ -18,6 +18,8 @@
     - Ignorados por um .gitignore que só existe na branch viram não rastreados na base: são MOVIDOS
       para <pool>/_backup/<slot>_<data>/ (com RESTAURAR.txt) em vez de deixar o slot sujo.
     - -CleanIgnored remove ignorados do slot, preservando junctions/symlinks e CleanKeep do perfil.
+    - Slot de ref (Attach -Ref): mesmo fluxo (harvest, gancho, -Stash, recusa se sujo), selecionado por
+      -Slot; o registro perde ref/sha/tipo. Não há branch: -DeleteBranch só avisa.
 .EXAMPLE
     pwsh Detach-WtSlot.ps1 -Slot g1 -Stash
 .EXAMPLE
@@ -44,7 +46,11 @@ $profiles = Get-WtProfiles
 Invoke-WtLocked {
     $slots = @(Get-WtSlotInfo $profiles)
     $target = if ($Slot) { $slots | Where-Object Name -eq $Slot } else { $slots | Where-Object Branch -eq $Branch | Select-Object -First 1 }
-    if (-not $target) { throw "Nenhum slot com a branch '$Branch'." }
+    if (-not $target) {
+        $byRef = $slots | Where-Object { $_.Ref -eq $Branch } | Select-Object -First 1
+        if ($byRef) { throw "'$Branch' é a ref do slot $($byRef.Name), não uma branch. Use -Slot $($byRef.Name)." }
+        throw "Nenhum slot com a branch '$Branch'."
+    }
     if ($target.State -notin 'ocupado', 'sujo') { throw "Slot $($target.Name) não está ocupado (estado: $($target.State))." }
     $prof = $target.Profile
     if (-not $prof) { throw "Slot $($target.Name) pertence a um repo sem perfil ($($target.RepoRoot)). Crie o perfil antes." }
@@ -52,6 +58,9 @@ Invoke-WtLocked {
     if (-not $NoFetch) { Invoke-Git -Dir $prof.Root -GitArgs @('fetch', $prof.Remote, '--prune', '--quiet') | Out-Null }
 
     $b = $target.Branch
+    $refText = Format-WtRef $target.Ref $target.RefSha
+    $what = if ($b) { $b } elseif ($refText) { "ref $refText" } else { 'detached' }
+    if ($DeleteBranch -and $target.Ref) { Write-Warning "Slot $($target.Name) está numa ref ($refText), sem branch: -DeleteBranch ignorado." }
     $merged = $b -and (Invoke-Git -Dir $prof.Root -GitArgs @('merge-base', '--is-ancestor', $b, $baseRef) -AllowFail).Ok
     if ($DeleteBranch -and $b -and -not $merged) {
         throw "-DeleteBranch recusado: '$b' ainda não está contida em $baseRef. Faça o merge da PR antes (ou rode sem -DeleteBranch; se foi squash, confira e apague à mão com git branch -D)."
@@ -60,13 +69,14 @@ Invoke-WtLocked {
     if (-not $NoHarvest) { Invoke-WtHarvest $target $prof }
     Invoke-WtHook $prof.PreDetachHook 'pré-detach' @{
         Root = $prof.Root; Repo = $prof.Name; Slot = $target.Name; Path = $target.Path; Branch = $b; Created = $false; Meta = $target.Meta
+        Ref = $target.Ref; RefSha = $target.RefSha; Kind = $target.Kind
     }
 
     $tree = Get-WtTreeState $target.Path
     if ($tree.Dirty -and $Stash) {
-        $label = "wt-detach $($target.Name) $(if ($b) { $b } else { 'detached' }) $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
+        $label = "wt-detach $($target.Name) $what $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
         Invoke-Git -Dir $target.Path -GitArgs @('stash', 'push', '--include-untracked', '-m', $label) | Out-Null
-        Write-Host "Alterações guardadas em stash de $($prof.Name): '$label' (git stash list; recuperar com git stash apply <ref> num slot com '$b')."
+        Write-Host "Alterações guardadas em stash de $($prof.Name): '$label' (git stash list; recuperar com git stash apply <ref> num slot com '$what')."
         $tree = Get-WtTreeState $target.Path
     }
     if ($tree.Dirty) {
@@ -101,7 +111,7 @@ Invoke-WtLocked {
             Write-Host "Submódulo '$($s.Rel)' alinhado ao commit registrado em $baseRef."
         }
     }
-    foreach ($rel in @(Move-WtIgnoredLeftovers $target.Path $backup $ignoredBefore $b)) {
+    foreach ($rel in @(Move-WtIgnoredLeftovers $target.Path $backup $ignoredBefore $what)) {
         Write-Host "'$rel' era ignorado pela branch e ficaria não rastreado em ${baseRef}: movido para $(Join-Path $backup $rel) (nada apagado)."
     }
     $after = Get-WtTreeState $target.Path

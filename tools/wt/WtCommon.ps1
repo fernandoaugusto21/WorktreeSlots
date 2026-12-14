@@ -156,6 +156,24 @@ function Get-WtAllowedSlots([string]$Branch) {
     return $script:WtSlotNames
 }
 
+function Get-WtKindRule([string]$Kind) {
+    # Regra da política escolhida pelo tipo da operação (-Kind = label), para o modo ref: a faixa nunca sai do
+    # nome da ref. $null = sem política. Com política, -Kind é obrigatório e precisa ser um label existente.
+    $labels = @($script:WtSlotPolicy | ForEach-Object { $_.Label })
+    if (-not $labels.Count) { return $null }
+    if (-not $Kind) { throw "-Ref exige -Kind com a faixa do tipo da operação: $($labels -join ', ')." }
+    $r = $script:WtSlotPolicy | Where-Object { $_.Label -eq $Kind } | Select-Object -First 1
+    if (-not $r) { throw "-Kind '$Kind' não é faixa da política. Válidos: $($labels -join ', ')." }
+    return $r
+}
+
+function Format-WtRef([string]$Ref, [string]$Sha) {
+    # Rótulo de um slot de ref: "origin/homolog @1a2b3c4".
+    if (-not $Ref) { return '' }
+    $short = if ($Sha -and $Sha.Length -ge 7) { $Sha.Substring(0, 7) } else { $Sha }
+    return "$Ref$(if ($short) { " @$short" })"
+}
+
 function Get-WtSlotLabel([string]$Slot) {
     # Faixa(s) da política a que o slot pertence ('' sem política; '(fora das faixas)' se nenhuma).
     if (-not @($script:WtSlotPolicy).Count) { return '' }
@@ -331,6 +349,7 @@ function Get-WtSlotInfo($Profiles) {
             Name = $name; Path = $path; State = 'vazio'; RepoRoot = ''; Profile = $null; RepoName = ''
             Branch = ''; Tree = $null; LastCommit = ''; Meta = $m; Warning = ''
             Ticket = $m['ticket']; Purpose = $m['purpose']; AttachedAt = $m['attachedAt']; FreedAt = $m['freedAt']
+            Ref = ''; RefSha = ''; Kind = ''
         }
         # Só é worktree se o toplevel for a própria pasta — senão o git "sobe" para o repo que contém o pool.
         $top = if (Test-Path (Join-Path $path '.git')) { Invoke-Git -Dir $path -GitArgs @('rev-parse', '--show-toplevel') -AllowFail } else { $null }
@@ -342,14 +361,28 @@ function Get-WtSlotInfo($Profiles) {
             $info.Branch = if ($sym.Ok) { $sym.Lines[0] } else { '' }
             $info.Tree = Get-WtTreeState $path
             $info.LastCommit = (Invoke-Git -Dir $path -GitArgs @('log', '-1', '--format=%h %cs %s')).Lines[0]
-            $info.State = if ($info.Branch) { 'ocupado' } elseif ($info.Tree.Dirty) { 'sujo' } else { 'livre' }
-            if (-not $info.Profile) { $info.Warning = "repo sem perfil: $($info.RepoRoot)" }
-            elseif ($m['repo'] -and $m['repo'] -ne $info.RepoName) { $info.Warning = "registro diz '$($m['repo'])', git diz '$($info.RepoName)'" }
+            # Slot de ref (modo -Ref): detached, mas ocupado. Quem diz é o registro — o git só vê um detached.
+            # Branch no HEAD vence o registro (alguém trocou de branch à mão no slot).
+            if (-not $info.Branch -and $m['ref']) { $info.Ref = $m['ref']; $info.RefSha = "$($m['refSha'])"; $info.Kind = "$($m['kind'])" }
+            $info.State = if ($info.Branch -or $info.Ref) { 'ocupado' } elseif ($info.Tree.Dirty) { 'sujo' } else { 'livre' }
+            $warn = @()
+            if (-not $info.Profile) { $warn += "repo sem perfil: $($info.RepoRoot)" }
+            elseif ($m['repo'] -and $m['repo'] -ne $info.RepoName) { $warn += "registro diz '$($m['repo'])', git diz '$($info.RepoName)'" }
             if (-not $info.Ticket -and $info.Profile) { $info.Ticket = Get-WtTicketId $info.Profile $info.Branch }
             if ($info.Branch -and @($script:WtSlotPolicy).Count) {
                 $allowed = try { Get-WtAllowedSlots $info.Branch } catch { @() }
-                if ($name -notin $allowed) { $info.Warning = (@($info.Warning, "branch fora da faixa do slot ($(Get-WtSlotLabel $name))") | Where-Object { $_ }) -join '; ' }
+                if ($name -notin $allowed) { $warn += "branch fora da faixa do slot ($(Get-WtSlotLabel $name))" }
             }
+            if ($info.Ref) {
+                $head = (Invoke-Git -Dir $path -GitArgs @('rev-parse', 'HEAD')).Lines[0]
+                if ($info.RefSha -and $head -ne $info.RefSha) { $warn += "HEAD saiu da ref registrada ($(Format-WtRef $info.Ref $info.RefSha))" }
+                if (@($script:WtSlotPolicy).Count) {
+                    $rule = $script:WtSlotPolicy | Where-Object { $_.Label -eq $info.Kind } | Select-Object -First 1
+                    if (-not $rule) { $warn += "tipo '$($info.Kind)' não é faixa da política" }
+                    elseif ($name -notin $rule.Slots) { $warn += "ref fora da faixa do slot ($(Get-WtSlotLabel $name))" }
+                }
+            }
+            $info.Warning = $warn -join '; '
         } elseif ((Test-Path $path) -and (Get-ChildItem -Force $path | Select-Object -First 1)) {
             $info.State = 'bloqueado'; $info.Warning = 'pasta existe, não é worktree e não está vazia'
         }
@@ -635,7 +668,7 @@ function Write-WtReadme($Profiles, [hashtable]$UserCache = $null) {
         $userCell = if (-not $script:WtUserLabel) { @() }
             elseif ($s.RepoRoot) { @(& $esc (Get-WtCredentialUser -Path $s.Path -RepoRoot $s.RepoRoot -Branch $s.Branch -Prof $s.Profile -Cache $userCache)) }
             else { @('') }
-        $branch = if ($s.Branch) { "``$($s.Branch)``" } elseif ($s.Tree) { '_(detached)_' } else { '' }
+        $branch = if ($s.Branch) { "``$($s.Branch)``" } elseif ($s.Ref) { "ref ``$(& $esc (Format-WtRef $s.Ref $s.RefSha))``" } elseif ($s.Tree) { '_(detached)_' } else { '' }
         $changes = if ($s.Tree) {
             $t = $s.Tree
             if ($t.Dirty -or $t.Ignored) { "$($t.Modified) mod · $($t.Untracked) novos · $($t.Ignored) ignorados" } else { 'limpo' }
@@ -643,7 +676,8 @@ function Write-WtReadme($Profiles, [hashtable]$UserCache = $null) {
         $since = if ($s.State -eq 'ocupado' -and $s.AttachedAt) { " _(desde $($s.AttachedAt))_" } elseif ($s.State -eq 'livre' -and $s.FreedAt) { "_(livre desde $($s.FreedAt))_" } else { '' }
         $purpose = if ($s.State -eq 'ocupado') { & $esc $s.Purpose } else { '' }
         $label = Get-WtSlotLabel $s.Name
-        $cells = @("**$($s.Name)**$(if ($label) { " _$($label)_" })", $repo) + $userCell + @($icon[$s.State], $branch, $(if ($s.Branch) { & $esc $s.Ticket } else { '' }), "$purpose$since")
+        $stateCell = if ($s.Ref) { "$($icon[$s.State]) (ref$(if ($s.Kind) { ", $($s.Kind)" }))" } else { $icon[$s.State] }
+        $cells = @("**$($s.Name)**$(if ($label) { " _$($label)_" })", $repo) + $userCell + @($stateCell, $branch, $(if ($s.State -eq 'ocupado') { & $esc $s.Ticket } else { '' }), "$purpose$since")
         $cells += $extra | ForEach-Object { if ($s.State -eq 'ocupado') { & $esc $s.Meta[$_] } else { '' } }
         $cells += @((Get-WtSync $s.Path $s.Branch $s.Profile), $changes, (& $esc $s.LastCommit))
         [void]$sb.AppendLine('| ' + ($cells -join ' | ') + ' |')
@@ -683,6 +717,7 @@ function Write-WtReadme($Profiles, [hashtable]$UserCache = $null) {
     [void]$sb.AppendLine()
     [void]$sb.AppendLine('```powershell')
     [void]$sb.AppendLine("pwsh $(Join-Path $sr 'Attach-WtSlot.ps1') -Repo <repo> -Branch <branch> -Purpose ""...""   # livre@repo > vazio; -Convert p/ tomar livre de outro repo")
+    [void]$sb.AppendLine("pwsh $(Join-Path $sr 'Attach-WtSlot.ps1') -Repo <repo> -Ref <remote>/<b> -Kind <faixa> -Ticket <id> -Purpose ""...""   # ref remota em detached (validar PR)")
     [void]$sb.AppendLine("pwsh $(Join-Path $sr 'Detach-WtSlot.ps1') -Slot $($script:WtSlotPrefix)N [-Stash] [-DeleteBranch]           # devolve à base do repo (afinidade mantida)")
     [void]$sb.AppendLine("pwsh $(Join-Path $sr 'Convert-WtSlot.ps1') -Slot $($script:WtSlotPrefix)N -Repo <outro> | -Empty           # muda a afinidade de um slot livre")
     [void]$sb.AppendLine("pwsh $(Join-Path $sr 'Update-WtStatus.ps1')                                                  # só regera este painel")

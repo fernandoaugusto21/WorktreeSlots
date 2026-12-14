@@ -26,7 +26,7 @@ Invoke-WtLocked {
         $cols += @{ n = $script:WtUserLabel; e = {
             if ($_.RepoRoot) { ConvertTo-WtPlainUser (Get-WtCredentialUser -Path $_.Path -RepoRoot $_.RepoRoot -Branch $_.Branch -Prof $_.Profile -Cache $userCache) } else { '' } } }
     }
-    $cols += @('State', 'Branch', 'Ticket', 'Purpose', @{ n = 'Dirty'; e = { if ($_.Tree) { $_.Tree.Dirty } } }, 'Warning')
+    $cols += @('State', @{ n = 'Branch'; e = { if ($_.Branch) { $_.Branch } elseif ($_.Ref) { "ref $(Format-WtRef $_.Ref $_.RefSha)" } else { '' } } }, 'Ticket', 'Purpose', @{ n = 'Dirty'; e = { if ($_.Tree) { $_.Tree.Dirty } } }, 'Warning')
     Get-WtSlotInfo $profiles | Select-Object $cols | Format-Table -AutoSize | Out-Host
     Write-Host "Painel: $(Write-WtReadme $profiles $userCache)"
 }
