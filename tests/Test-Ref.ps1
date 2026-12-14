@@ -4,6 +4,8 @@
 # da ref (homolog) presa no checkout principal. Não toca em nada fora de -Sandbox.
 param([Parameter(Mandatory)][string]$Engine, [Parameter(Mandatory)][string]$Sandbox)
 $ErrorActionPreference = 'Stop'
+# Saída dos pwsh filhos lida como UTF-8, qualquer que seja o console de quem dispara (I26).
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 $env:GIT_AUTHOR_NAME = 'sbx'; $env:GIT_AUTHOR_EMAIL = 'sbx@example.invalid'
 $env:GIT_COMMITTER_NAME = 'sbx'; $env:GIT_COMMITTER_EMAIL = 'sbx@example.invalid'
 Remove-Item Env:WT_CONFIG -ErrorAction SilentlyContinue
@@ -150,3 +152,7 @@ Check 'R9' 'sem política: -Ref sem -Kind aceito, sem kind no registro' ($r.Exit
 } finally { Pop-Location }
 $results | Format-Table Id, Ok, Desc -AutoSize | Out-String -Width 200
 $results | Where-Object Ok -ne 'OK' | ForEach-Object { "---- $($_.Id)`n$($_.Detail)" }
+# Linha final parseável (I9) e exit 1 com falha ou sem verificação (I8).
+$failed = @($results | Where-Object Ok -ne 'OK').Count
+"RESUMO Test-Ref: $($results.Count - $failed) OK, $failed FALHOU"
+if ($failed -or $results.Count -eq 0) { exit 1 }

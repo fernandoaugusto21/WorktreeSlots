@@ -160,3 +160,7 @@ Check 'U24' 'senha e conta do helper sem usuário nunca aparecem (operações e 
 
 $results | Format-Table Id, Ok, Desc -AutoSize | Out-String -Width 200
 $results | Where-Object Ok -ne 'OK' | ForEach-Object { "---- $($_.Id)`n$($_.Detail)" }
+# Linha final parseável (I9) e exit 1 com falha ou sem verificação (I8).
+$failed = @($results | Where-Object Ok -ne 'OK').Count
+"RESUMO Test-User: $($results.Count - $failed) OK, $failed FALHOU"
+if ($failed -or $results.Count -eq 0) { exit 1 }
